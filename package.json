@@ -1,0 +1,36 @@
+{
+  "name": "vue-lloct",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@lottiefiles/vue-lottie-player": "^1.1.0",
+    "@zxing/browser": "^0.2.1",
+    "@zxing/library": "^0.21.3",
+    "axios": "^1.12.0",
+    "cos-js-sdk-v5": "^1.10.1",
+    "echarts": "^6.0.0",
+    "element-plus": "^2.11.2",
+    "jsbarcode": "^3.12.3",
+    "lucide-vue-next": "^1.0.0",
+    "tailwindcss": "^4.2.2",
+    "vue": "^3.5.18",
+    "vue-count-to": "^1.0.13",
+    "vue-router": "^4.5.1",
+    "vue3-print-nb": "^0.1.4",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.1",
+    "vite": "^7.0.6",
+    "vite-plugin-vue-devtools": "^8.0.0"
+  }
+}

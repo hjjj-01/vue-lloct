@@ -84,7 +84,6 @@
 </template>
 <script setup>
     import { ref,onMounted,onUnmounted } from 'vue';
-    import { useRoute } from 'vue-router';
     import axios from 'axios';
     import { ElMessage } from 'element-plus';
     // import upload from './upload.vue';
@@ -99,7 +98,6 @@
         interval = null;
     });
     let interval = null;
-    const route = useRoute();
     const commitData = ref([
         {
             sku:'',
@@ -116,6 +114,7 @@
     ])
     const stockData = ref([]);
     const tableData = ref([]);
+    const loading = ref(false);
     const radio = ref('');
     const radioUrgent = ref('正常');
     const getDate = () => {
@@ -133,6 +132,10 @@
 
     // 建单
     const getOrdersSecond = () => {
+        if (loading.value) {
+            return;
+        }
+
         const now = Date.now();
     
         if (now - lastClickTime < 1000) {  // 小于1秒
@@ -169,18 +172,21 @@
         
         commitData.value[0].createTime = getDate();
         console.log(commitData.value[0]);
+        loading.value = true;
         axios.post('/api/Corders/setCorders',commitData.value[0],
             {headers: {'Content-Type': 'application/json;'}}
         )
         .then(res => {
             ElMessage.success('提交成功，请等候拣货人员补检');
             commitData.value[0].storage = '';
-
         })
         .catch(error => {
             console.log('错误状态码:', error.response?.status);
             console.log('错误信息:', error.response?.data.message);
-            ElMessage.error(error.response?.data.message);
+            ElMessage.error(error.response?.data?.message || '提交失败，请稍后重试');
+        })
+        .finally(() => {
+            loading.value = false;
         })
     }
     //获取缺货信息
@@ -196,7 +202,7 @@
         .catch(error => {
             console.log('错误状态码:', error.response?.status);
             console.log('错误信息:', error.response?.data.message);
-            ElMessage.error(error.response?.data.message);
+            ElMessage.error(error.response?.data?.message || '缺货记录加载失败');
         })
     }
 

@@ -112,7 +112,7 @@
         </el-sub-menu>
 
         <!-- 压包管理 -->
-        <el-sub-menu index="/Main/packing">
+        <!-- <el-sub-menu index="/Main/packing">
           <template #title>
             <el-icon><DataLine /></el-icon>
             <span>压包管理</span>
@@ -126,7 +126,7 @@
           <el-menu-item index="/Main/packing/machine">
             <span>压包机管理</span>
           </el-menu-item>
-        </el-sub-menu>
+        </el-sub-menu> -->
 
       </el-menu>
     </div>

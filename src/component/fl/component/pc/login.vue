@@ -1,9 +1,9 @@
 <template>
   <div class="login-container">
     <div class="login-card">
-      <h2>辅料系统登录</h2>
+      <h2>{{ isSystemLogin ? '整合管理系统登录' : '辅料系统登录' }}</h2>
       
-      <form @submit.prevent="handleLogin">
+      <form @submit.prevent="submit">
         <div class="input-group">
           <input type="text" v-model="userName" placeholder="请输入账号" required />
           <span class="line"></span>
@@ -16,7 +16,7 @@
 
         
 
-        <button type="submit" class="login-btn" @click="submit">登 录</button>
+        <button type="submit" class="login-btn">登 录</button>
       </form>
 
 
@@ -28,14 +28,17 @@
 import axios from 'axios';
 import { ref } from 'vue';
 import { ElMessage } from 'element-plus';
+import { loadCurrentUser } from '@/utils/permission.js';
 
 
 const userName = ref('')
 const userPwd = ref('');
 
+const isSystemLogin = window.location.pathname.startsWith('/system');
+
 const submit = () => {
-    // axios.post('https://www.lspuda.top/api/fl/login', {
-    axios.post('https://www.lspuda.top/api/fl/login', {
+    // system 与 fl 共用登录接口、user_table 和 JWT，仅登录后的入口不同。
+    axios.post('/api/fl/login', {
         userName: userName.value,
         userPwd: userPwd.value
     }).then(res => {
@@ -43,12 +46,18 @@ const submit = () => {
             ElMessage.success('登录成功');
             localStorage.setItem("token",res.data.data.token);
             localStorage.setItem("nickname",res.data.data.nickName);
-            window.location.replace('/Main');
+            localStorage.setItem("userId",res.data.data.userId);
+            localStorage.setItem("userName",userName.value);
+            loadCurrentUser().catch(() => {}).finally(() => {
+                // 新登录已完成，清除上一页可能留下的单次跳转标记。
+                window.__authRedirectingToLogin = false;
+                window.location.replace(isSystemLogin ? '/system' : '/Main');
+            });
         } else {
-            ElMessage.error(res.response.data.message);
+            ElMessage.error(res.data.message || '登录失败');
         }
     }).catch(err => {
-        ElMessage.error(err.response.data.message); 
+        ElMessage.error(err.response?.data?.message || '登录失败');
     })
 }
 

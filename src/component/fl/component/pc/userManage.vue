@@ -12,7 +12,7 @@
           
           <el-button type="primary" plain :loading="loading" :icon="Search" @click="getList">查询</el-button>
           <!-- <el-button type="success" plain :icon="Download" @click="Export()">导出Excel</el-button> -->
-          <el-button type="success" plain :icon="Download" @click="addAccessoriesBase()">新增</el-button>
+          <el-button v-if="canCreateUsers" type="success" plain :icon="Download" @click="addAccessoriesBase()">新增</el-button>
           
           <!-- <el-button plain type="danger"  @click="deleteOrders()">删除</el-button> -->
           
@@ -55,10 +55,18 @@
                 />
               </template>
             </el-table-column>
-            <el-table-column  label="操作" width="200" prop="operation" >
+            <el-table-column  label="操作" width="280" prop="operation" >
               <template #default="scope">
                 <el-button type="primary" size="mini" @click="handleEdit(scope.row)">编辑</el-button>
-                <el-button type="danger" size="mini" @click="handleDelete(scope.row)">删除</el-button>
+                <el-button v-if="canDisableUsers" type="danger" size="mini" @click="handleDelete(scope.row)">删除</el-button>
+                <el-button
+                  v-if="canAssignRoles"
+                  type="success"
+                  size="mini"
+                  @click="openRoleDialog(scope.row)"
+                >
+                  分配角色
+                </el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -102,6 +110,35 @@
         <el-button type="primary" @click="handleSave">保存</el-button>
       </template>
     </el-dialog>
+
+    <!-- 权限控制：只有拥有 system:auth:manage 的管理员可以给用户分配角色。 -->
+    <el-dialog
+      v-model="roleDialogVisible"
+      title="分配角色"
+      width="520px"
+      :close-on-click-modal="false"
+    >
+      <div class="role-user-info">
+        当前用户：{{ roleUser.nickName || roleUser.userName }}
+      </div>
+
+      <el-checkbox-group v-model="selectedRoleIds" class="role-list">
+        <el-checkbox
+          v-for="role in roles"
+          :key="role.id"
+          :label="role.id"
+        >
+          {{ role.role_name }}（{{ role.role_code }} / {{ role.system_code }}）
+        </el-checkbox>
+      </el-checkbox-group>
+
+      <template #footer>
+        <el-button @click="roleDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="roleSaving" @click="saveUserRoles">
+          保存
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -113,6 +150,13 @@ import * as XLSX from 'xlsx';
 import { Search, Refresh, Download } from '@element-plus/icons-vue';
 import request from '@/js/request.js';
 import getDate from '@/js/getDate.js';
+import { hasPermission } from '@/utils/permission.js';
+
+// 权限控制：用户管理页面只展示当前用户拥有的操作。
+const canListUsers = hasPermission('fl:user:list') || hasPermission('system:user:list');
+const canCreateUsers = hasPermission('fl:user:create') || hasPermission('system:user:create');
+const canDisableUsers = hasPermission('fl:user:disable') || hasPermission('system:user:disable');
+const canAssignRoles = hasPermission('system:auth:manage');
 
 const inputData = ref({
     pageNum: 1,
@@ -144,18 +188,25 @@ const rules = {
   userPwd: [{ required: true, message: '请输入用户密码', trigger: 'blur' }],
 };
 
+const roleDialogVisible = ref(false);
+const roleSaving = ref(false);
+const roles = ref([]);
+const selectedRoleIds = ref([]);
+const roleUser = ref({});
+
 const SelectRow = (selection) => {
     console.log(selection)
     selectedRow.value = selection;
 }
 
 const getList = () => {
+    if (!canListUsers) { ElMessage.error('无用户列表权限'); return; }
     loading.value = true;
     inputData.value.pageNum = pageNum.value;
     inputData.value.pageSize = pageSize.value;
     inputData.value.nickName = inputData.value.nickName || '';
 
-    request.post('https://www.lspuda.top/api/fl/selectUserlList', inputData.value)
+    request.post('/api/fl/selectUserlList', inputData.value)
     .then(res => {
         ElMessage.success('查询成功');
         if(res.data.data && res.data.data.data) {
@@ -173,6 +224,45 @@ const getList = () => {
 
 const addAccessoriesBase = () => {
   dialogVisible.value = true;
+}
+
+// 权限控制：打开用户的角色分配弹窗，同时加载角色和已分配角色。
+const openRoleDialog = async (row) => {
+  roleUser.value = row;
+  roleDialogVisible.value = true;
+
+  try {
+    const [rolesResponse, userRolesResponse] = await Promise.all([
+      request.get('/api/auth/admin/roles'),
+      request.get(`/api/auth/admin/user-roles?userId=${row.id}`)
+    ]);
+
+    roles.value = rolesResponse.data || [];
+    selectedRoleIds.value = userRolesResponse.data || [];
+  } catch (error) {
+    roleDialogVisible.value = false;
+    ElMessage.error(error.response?.data?.message || '角色加载失败');
+  }
+}
+
+const saveUserRoles = async () => {
+  if (!roleUser.value.id) {
+    return;
+  }
+
+  roleSaving.value = true;
+  try {
+    await request.post('/api/auth/admin/user-roles', {
+      userId: roleUser.value.id,
+      roleIds: selectedRoleIds.value
+    });
+    ElMessage.success('角色分配成功');
+    roleDialogVisible.value = false;
+  } catch (error) {
+    ElMessage.error(error.response?.data?.message || '角色分配失败');
+  } finally {
+    roleSaving.value = false;
+  }
 }
 
 // 重置表单
@@ -199,7 +289,7 @@ const handleSave = async () => {
   await formRef.value.validate((valid) => {
     if (valid) {
       formData.value.createTime = getDate();
-      request.post('https://www.lspuda.top/api/fl/Register', formData.value)
+      request.post('/api/fl/Register', formData.value)
       .then(res => {
         ElMessage.success('新增成功');
         dialogVisible.value = false;
@@ -248,8 +338,30 @@ const handleEdit = (row) => {
 // 处理删除/禁用
 const handleDelete = (row) => {
   console.log('禁用:', row);
-  ElMessage.warning('删除暂未开发');
-  // 这里可以添加禁用逻辑
+  ElMessageBox.confirm('确定禁用用户 ' + row.nickName + ' 吗？', '禁用确认', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(() => {
+    // 确认禁用
+    request.post('/api/fl/updateUserStatus', {
+      id: row.id,
+    })
+    .then(res => {
+      ElMessage.success('禁用成功');
+      getList();
+    })
+    .catch(error => {
+      console.error(error);
+      ElMessage.error(error.response?.data?.message || '禁用失败');
+    });
+  }).catch(() => {
+    // 取消禁用
+    ElMessage({
+      type: 'info',
+      message: '已取消禁用'
+    });
+  });
 }
 
 onMounted(() => {
@@ -299,6 +411,17 @@ onMounted(() => {
     flex-direction: column;
     width: 100%;
     max-width: 100%;
+}
+
+.role-user-info {
+    margin-bottom: 16px;
+    color: #606266;
+}
+
+.role-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
 }
 
 .card-header {

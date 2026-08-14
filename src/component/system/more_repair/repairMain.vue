@@ -1,4 +1,4 @@
-<!-- <template>
+<template>
   <div id="box">
     <div class="main-box">
       <div class="operate-box card">
@@ -225,7 +225,7 @@ const handlePageChange = (page) => {
 
 .main-box {
   width: 100%;
-  max-width: 1400px;
+  max-width: 1600px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -334,4 +334,4 @@ const handlePageChange = (page) => {
     width: 160px;
   }
 }
-</style> -->
+</style>

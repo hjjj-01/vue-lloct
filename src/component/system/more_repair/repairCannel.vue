@@ -1,4 +1,4 @@
-<!-- <template>
+<template>
   <div class="page">
     <div class="container">
       <el-card class="card form-card" shadow="always">
@@ -199,7 +199,7 @@ const getDate = () => {
 };
 
 const getOrderNo = () => {
-   axios.post('http://134.175.18.3:8080/api/repair/getRepairOrders', {
+   axios.post('/api/repair/getRepairOrders', {
     orderNo: commitData.value.orderNo,
   }).then((res) => {
     console.log(res.data.data);
@@ -246,7 +246,7 @@ const commitOrders = () => {
   commitData.value.companyId = orderDetail.value[0].companyId;
   console.log(commitData.value);
   axios
-    .post('http://134.175.18.3:8080/api/repair/commitBadOrders', commitData.value, {
+    .post('/api/repair/commitBadOrders', commitData.value, {
       headers: { 'Content-Type': 'application/json;' },
     })
     .then((res) => {
@@ -273,7 +273,7 @@ const completeBadOrders = () => {
       ElMessage.error('还有未作业的订单，请先作业后再完成');
       return;
     } 
-    axios.post('http://134.175.18.3:8080/api/repair/completeBadOrders', {
+    axios.post('/api/repair/completeBadOrders', {
       orderNo: commitData.value.orderNo,
       statusTime: getDate(),
     }).then((res) => {
@@ -299,7 +299,7 @@ const checkSkuName = () => {
   count.value = 0;
   axios
     .post(
-      'http://134.175.18.3:8080/api/Orders/getSkuName',
+      '/api/Orders/getSkuName',
       { sku: commitData.value.sku },
       { headers: { 'Content-Type': 'application/json;' } }
     )
@@ -326,7 +326,7 @@ watch(() => badReason.value,
 //开局查询商家
 const getCompany = async () => {
         try {
-            const res = await axios.get('http://134.175.18.3:8083/api/backgoods/checkCompany',
+            const res = await axios.get('/api/backgoods/checkCompany',
                 {headers: {'Content-Type': 'application/json;charset=UTF-8'}}
             );
             companyData.value = res.data.data || [];
@@ -561,4 +561,4 @@ const handleSelect = (item) => {
       padding-top: 20px;
   }
 }
-</style> -->
+</style>

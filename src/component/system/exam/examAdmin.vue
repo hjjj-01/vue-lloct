@@ -99,22 +99,104 @@
           style="margin-top: 15px;" />
       </el-tab-pane>
 
-      <el-tab-pane label="考官账号" name="examiners">
+      <!-- 账号管理（原考官账号） -->
+      <el-tab-pane label="账号管理" name="accounts">
         <div style="margin-bottom: 15px;">
-          <el-button type="primary" @click="openExaminerDialog()">新增考官</el-button>
+          <el-input v-model="accountSearch.keyword" placeholder="搜索姓名 / 编号 / 身份" style="width: 240px;" />
+          <el-button type="primary" style="margin-left: 10px;" @click="loadAccounts">搜索</el-button>
+          <el-button style="margin-left: 10px;" @click="accountSearch.keyword = ''; loadAccounts()">重置</el-button>
+          <el-button type="success" style="margin-left: 10px;" @click="openAccountDialog()">新增账号</el-button>
+          <input type="file" accept=".xlsx,.xls" ref="accountFileInput" style="display:none" @change="handleAccountImport" />
+          <el-button style="margin-left: 10px;" :loading="accountImporting" @click="$refs.accountFileInput.click()">批量导入</el-button>
         </div>
-        <el-table :data="examiners" border>
+        <el-table :data="accounts" border>
           <el-table-column prop="id" label="ID" width="70" />
-          <el-table-column prop="name" label="账号/姓名" />
-          <el-table-column prop="code" label="备注编号" />
-          <el-table-column prop="createTime" label="创建时间" />
-          <el-table-column label="操作" width="150">
+          <el-table-column prop="name" label="姓名" />
+          <el-table-column prop="code" label="编号/工号" />
+          <el-table-column prop="type" label="类型" width="100">
+            <template #default="scope">{{ typeLabel(scope.row.type) }}</template>
+          </el-table-column>
+          <el-table-column prop="identity" label="身份 / 岗位" />
+          <el-table-column label="考官分数" width="100">
             <template #default="scope">
-              <el-button size="small" @click="openExaminerDialog(scope.row)">编辑</el-button>
-              <el-button size="small" type="danger" @click="deleteExaminer(scope.row.id)">删除</el-button>
+              <span v-if="scope.row.type === 'examiner'">{{ Number(scope.row.examinerScore ?? scope.row.score ?? 10) }} / 10</span>
+              <span v-else style="color: #999;">-</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="createTime" label="创建时间" />
+          <el-table-column label="操作" width="220">
+            <template #default="scope">
+              <el-button size="small" @click="openAccountDialog(scope.row)">编辑</el-button>
+              <el-button v-if="scope.row.type === 'examiner'" size="small" type="warning" @click="openExaminerScoreDialog(scope.row)">扣分</el-button>
+              <el-button size="small" type="danger" @click="deleteAccount(scope.row.id)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
+        <el-pagination v-model:current-page="accountPage.pageNum" :page-size="accountPage.pageSize"
+          :total="accountPage.total" layout="total, prev, pager, next" @current-change="loadAccounts"
+          style="margin-top: 15px;" />
+      </el-tab-pane>
+
+      <!-- 证书管理 -->
+      <el-tab-pane label="证书管理" name="certs">
+        <div style="margin-bottom: 15px;">
+          <el-input v-model="certSearch.keyword" placeholder="搜索编码 / 姓名 / 考试" style="width: 260px;" />
+          <el-select v-model="certSearch.status" placeholder="状态" clearable style="width: 120px; margin-left: 10px;">
+            <el-option label="启用" :value="1" />
+            <el-option label="停用" :value="2" />
+          </el-select>
+          <el-select v-model="certSearch.usedToday" placeholder="今日使用" clearable style="width: 130px; margin-left: 10px;">
+            <el-option label="已使用" :value="1" />
+            <el-option label="未使用" :value="0" />
+          </el-select>
+          <el-button type="primary" style="margin-left: 10px;" @click="loadCerts">查询</el-button>
+          <el-button style="margin-left: 10px;" @click="certSearch.keyword = ''; certSearch.status = null; certSearch.usedToday = null; loadCerts()">重置</el-button>
+        </div>
+        <div style="margin-bottom: 12px; display: flex; align-items: center; gap: 12px;">
+          <span style="font-size: 13px; color: #666;">使用进度</span>
+          <el-progress
+            :percentage="certStats.usedPercent"
+            :stroke-width="16"
+            style="flex: 1;"
+          />
+          <span style="font-size: 13px; color: #666; white-space: nowrap;">{{ certStats.usedCount }} / {{ certStats.totalCount }}</span>
+        </div>
+        <el-table :data="certs" border>
+          <el-table-column prop="certCode" label="证书编码" width="200" />
+          <el-table-column prop="userName" label="考生" width="120" />
+          <el-table-column prop="paperTitle" label="考试" show-overflow-tooltip />
+          <el-table-column label="证书分数" width="100">
+            <template #default="scope">{{ Number(scope.row.certificateScore ?? scope.row.score ?? 10) }} / 10</template>
+          </el-table-column>
+          <el-table-column prop="status" label="状态" width="90">
+            <template #default="scope">
+              <el-tag :type="scope.row.status === 1 ? 'success' : 'warning'">
+                {{ scope.row.status === 1 ? '启用' : '停用' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="usedToday" label="今日使用" width="90">
+            <template #default="scope">
+              <el-tag :type="scope.row.usedToday === 1 ? 'warning' : 'info'">
+                {{ scope.row.usedToday === 1 ? '已使用' : '未使用' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="createTime" label="生成时间" width="160" />
+          <el-table-column prop="lastUsedTime" label="最近使用" width="160" />
+          <el-table-column label="操作" width="280">
+            <template #default="scope">
+              <el-button size="small" @click="showCertQr(scope.row)">二维码</el-button>
+              <el-button v-if="scope.row.status === 1" size="small" type="warning" @click="suspendCert(scope.row)">停用</el-button>
+              <el-button v-if="scope.row.status === 1" size="small" type="danger" @click="revokeCert(scope.row)">注销</el-button>
+              <el-button v-if="scope.row.status === 2" size="small" type="success" @click="enableCert(scope.row)">启用</el-button>
+              <el-button v-if="scope.row.status === 2" size="small" type="danger" @click="revokeCert(scope.row)">注销</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <el-pagination v-model:current-page="certPage.pageNum" :page-size="certPage.pageSize"
+          :total="certPage.total" layout="total, prev, pager, next" @current-change="loadCerts"
+          style="margin-top: 15px;" />
       </el-tab-pane>
     </el-tabs>
 
@@ -265,16 +347,56 @@
       </div>
     </el-dialog>
 
-    <el-dialog v-model="examinerDialog.visible" :title="examinerDialog.isEdit ? '编辑考官' : '新增考官'" width="450px">
-      <el-form :model="examinerForm" label-width="90px">
-        <el-form-item label="账号/姓名"><el-input v-model="examinerForm.name" /></el-form-item>
-        <el-form-item label="编号"><el-input v-model="examinerForm.code" /></el-form-item>
-        <el-form-item label="密码"><el-input v-model="examinerForm.password" type="password" show-password placeholder="编辑时留空表示不修改" /></el-form-item>
+    <!-- 账号弹窗 -->
+    <el-dialog v-model="accountDialog.visible" :title="accountDialog.isEdit ? '编辑账号' : '新增账号'" width="450px">
+      <el-form :model="accountForm" label-width="90px">
+        <el-form-item label="姓名"><el-input v-model="accountForm.name" /></el-form-item>
+        <el-form-item label="编号/工号"><el-input v-model="accountForm.code" /></el-form-item>
+        <el-form-item label="类型">
+          <el-select v-model="accountForm.type" style="width: 100%;">
+            <el-option label="考生" value="student" />
+            <el-option label="考官" value="examiner" />
+            <el-option label="管理员" value="admin" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="accountForm.type === 'examiner'" label="初始分数">
+          <el-input-number v-model="accountForm.score" :min="0" :max="10" :step="1" controls-position="right" />
+          <span style="margin-left: 8px; color: #999;">10 分制</span>
+        </el-form-item>
+        <el-form-item label="身份/岗位"><el-input v-model="accountForm.identity" placeholder="请输入身份/岗位" /></el-form-item>
+        <el-form-item label="密码"><el-input v-model="accountForm.password" type="password" show-password placeholder="编辑时留空表示不修改" /></el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="examinerDialog.visible = false">取消</el-button>
-        <el-button type="primary" @click="saveExaminer">保存</el-button>
+        <el-button @click="accountDialog.visible = false">取消</el-button>
+        <el-button type="primary" @click="saveAccount">保存</el-button>
       </template>
+    </el-dialog>
+
+    <!-- 考官扣分弹窗 -->
+    <el-dialog v-model="examinerScoreDialog.visible" title="考官扣分" width="420px">
+      <div v-if="examinerScoreDialog.row" style="margin-bottom: 16px; color: #606266;">
+        考官：<strong>{{ examinerScoreDialog.row.name }}</strong>
+        <span style="margin-left: 18px;">当前分数：<strong>{{ Number(examinerScoreDialog.row.examinerScore ?? examinerScoreDialog.row.score ?? 10) }} / 10</strong></span>
+      </div>
+      <el-form label-width="90px">
+        <el-form-item label="扣分分值">
+          <el-input-number v-model="examinerScoreDialog.deductScore" :min="1" :max="10" :step="1" controls-position="right" />
+          <span style="margin-left: 8px; color: #999;">扣分后最低为 0 分</span>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="examinerScoreDialog.visible = false">取消</el-button>
+        <el-button type="warning" :loading="examinerScoreDialog.submitting" @click="deductExaminerScore">确认扣分</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 证书二维码弹窗 -->
+    <el-dialog v-model="certQrDialog.visible" title="证书条形码" width="560px">
+      <div v-if="certQrDialog.url" style="text-align: center;">
+        <img :src="certQrDialog.url" style="width: 100%; height: auto; max-height: 120px;" />
+        <p style="margin-top: 10px; font-weight: bold; word-break: break-all;">{{ certQrDialog.code }}</p>
+        <p style="color: #999;">状态：{{ certQrDialog.status === 1 ? '启用' : '禁用' }}</p>
+      </div>
     </el-dialog>
   </div>
 </template>
@@ -283,11 +405,11 @@
 import { ref, onMounted, reactive } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import axios from 'axios'
-
-
+import JsBarcode from 'jsbarcode'
 
 const activeTab = ref('questions');
 const typeMap = { single: '单选题', multiple: '多选题', judge: '判断题', essay: '问答题', practical: '实操题' };
+const typeLabel = (t) => ({ student: '考生', examiner: '考官', admin: '管理员' }[t] || t || '');
 
 // 题库
 const questions = ref([]);
@@ -297,7 +419,7 @@ const questionPage = reactive({ pageNum: 1, pageSize: 20, total: 0 });
 // 考试
 const exams = ref([]);
 const allExams = ref([]);
-const examiners = ref([]);
+const accounts = ref([]);
 
 // 成绩
 const results = ref([]);
@@ -316,8 +438,21 @@ const showImport = ref(false);
 const importType = ref('json');
 const importJson = ref('');
 const resultDialog = reactive({ visible: false, data: null });
-const examinerDialog = reactive({ visible: false, isEdit: false });
-const examinerForm = reactive({ id: null, name: '', code: '', password: '' });
+const accountDialog = reactive({ visible: false, isEdit: false });
+const accountForm = reactive({ id: null, name: '', code: '', type: 'student', identity: '', password: '', score: 10 });
+const examinerScoreDialog = reactive({ visible: false, row: null, deductScore: 1, submitting: false });
+
+// 账号管理
+const accountSearch = reactive({ keyword: '' });
+const accountPage = reactive({ pageNum: 1, pageSize: 20, total: 0 });
+const accountImporting = ref(false);
+
+// 证书管理
+const certs = ref([]);
+const certSearch = reactive({ keyword: '', status: null, usedToday: null });
+const certPage = reactive({ pageNum: 1, pageSize: 20, total: 0 });
+const certQrDialog = reactive({ visible: false, url: '', code: '', status: 1 });
+const certStats = reactive({ totalCount: 0, usedCount: 0, usedPercent: 0 });
 
 // 选题弹窗内题目列表
 const allQuestions = ref([]);
@@ -328,7 +463,8 @@ onMounted(() => {
   loadExams();
   loadResults();
   loadAllQuestions();
-  loadExaminers();
+  loadAccounts();
+  loadCerts();
 });
 
 const loadQuestions = async () => {
@@ -344,38 +480,204 @@ const loadQuestions = async () => {
   }
 };
 
-const loadExaminers = async () => {
-  const res = await axios.post('/api/exam/examiner/account/list');
-  if (res.data.code === 200) examiners.value = res.data.data || [];
+const loadAccounts = async () => {
+  const res = await axios.post('/api/exam/account/list', {
+    keyword: accountSearch.keyword,
+    pageNum: accountPage.pageNum,
+    pageSize: accountPage.pageSize
+  });
+  if (res.data.code === 200) {
+    accounts.value = res.data.data || [];
+    accountPage.total = res.data.count;
+  }
 };
 
-const openExaminerDialog = (row) => {
-  examinerDialog.isEdit = !!row;
-  Object.assign(examinerForm, row ? { id: row.id, name: row.name, code: row.code || '', password: '' } :
-    { id: null, name: '', code: '', password: '' });
-  examinerDialog.visible = true;
+const openAccountDialog = (row) => {
+  accountDialog.isEdit = !!row;
+  Object.assign(accountForm, row ? {
+    id: row.id,
+    name: row.name,
+    code: row.code || '',
+    type: row.type || 'student',
+    identity: row.identity || '',
+    password: '',
+    // 兼容后端返回 examinerScore / score 两种字段名
+    score: row.examinerScore ?? row.score ?? 10
+  } : {
+    id: null,
+    name: '',
+    code: '',
+    type: 'student',
+    identity: '',
+    password: '',
+    score: 10
+  });
+  accountDialog.visible = true;
 };
 
-const saveExaminer = async () => {
-  if (!examinerForm.name || (!examinerDialog.isEdit && !examinerForm.password)) {
-    ElMessage.warning('请输入账号和密码');
+const saveAccount = async () => {
+  if (!accountForm.name || (!accountDialog.isEdit && !accountForm.password)) {
+    ElMessage.warning('新增时请填写姓名和密码');
     return;
   }
-  const url = examinerDialog.isEdit ? '/api/exam/examiner/account/update' : '/api/exam/examiner/account/add';
-  const res = await axios.post(url, { ...examinerForm });
+  const url = accountDialog.isEdit ? '/api/exam/account/update' : '/api/exam/account/add';
+  const payload = {
+    ...accountForm,
+    // 只对考官提交分数；后端也兼容旧的 score 字段
+    examinerScore: accountForm.type === 'examiner' ? Number(accountForm.score ?? 10) : null
+  };
+  const res = await axios.post(url, payload);
   if (res.data.code === 200) {
     ElMessage.success(res.data.message);
-    examinerDialog.visible = false;
-    loadExaminers();
+    accountDialog.visible = false;
+    loadAccounts();
   } else ElMessage.error(res.data.message || '保存失败');
 };
 
-const deleteExaminer = async (id) => {
-  await ElMessageBox.confirm('确定删除该考官账号？', '提示');
-  const res = await axios.post('/api/exam/examiner/account/delete', { id });
+const openExaminerScoreDialog = (row) => {
+  examinerScoreDialog.row = row;
+  examinerScoreDialog.deductScore = 1;
+  examinerScoreDialog.submitting = false;
+  examinerScoreDialog.visible = true;
+};
+
+const deductExaminerScore = async () => {
+  const row = examinerScoreDialog.row;
+  const deductScore = Number(examinerScoreDialog.deductScore);
+  const currentScore = Number(row?.examinerScore ?? row?.score ?? 10);
+  if (!row || !Number.isFinite(deductScore) || deductScore <= 0) {
+    ElMessage.warning('请输入大于 0 的扣分值');
+    return;
+  }
+  if (deductScore > currentScore) {
+    ElMessage.warning(`扣分不能超过当前分数 ${currentScore} 分`);
+    return;
+  }
+  try {
+    examinerScoreDialog.submitting = true;
+    const res = await axios.post('/api/exam/account/deductScore', {
+      id: row.id,
+      deductScore
+    });
+    if (res.data.code === 200) {
+      ElMessage.success(res.data.message || '扣分成功');
+      examinerScoreDialog.visible = false;
+      loadAccounts();
+    } else {
+      ElMessage.error(res.data.message || '扣分失败');
+    }
+  } catch (e) {
+    ElMessage.error(e?.response?.data?.message || e?.message || '扣分失败');
+  } finally {
+    examinerScoreDialog.submitting = false;
+  }
+};
+
+const deleteAccount = async (id) => {
+  await ElMessageBox.confirm('确定删除该账号？', '提示');
+  const res = await axios.post('/api/exam/account/delete', { id });
   if (res.data.code === 200) {
     ElMessage.success('删除成功');
-    loadExaminers();
+    loadAccounts();
+  }
+};
+
+const handleAccountImport = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  accountImporting.value = true;
+  try {
+    const XLSX = await import('xlsx');
+    const reader = new FileReader();
+    const data = await new Promise((resolve) => {
+      reader.onload = (ev) => resolve(ev.target.result);
+      reader.readAsBinaryString(file);
+    });
+    const workbook = XLSX.read(data, { type: 'binary' });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+    // 第一行是表头"姓名"，提取后面的名字列
+    const names = rows.slice(1).map(r => String(r[0] || '').trim()).filter(Boolean);
+    if (names.length === 0) { ElMessage.warning('未解析到姓名数据'); return; }
+    const res = await axios.post('/api/exam/account/batchAdd', { names });
+    if (res.data.code === 200) {
+      ElMessage.success(res.data.message);
+      loadAccounts();
+    } else {
+      ElMessage.error(res.data.message);
+    }
+  } catch (err) {
+    ElMessage.error('导入失败：' + (err.message || ''));
+  } finally {
+    accountImporting.value = false;
+    e.target.value = '';
+  }
+};
+
+const loadCerts = async () => {
+  const res = await axios.post('/api/exam/cert/list', {
+    keyword: certSearch.keyword,
+    status: certSearch.status,
+    usedToday: certSearch.usedToday,
+    pageNum: certPage.pageNum,
+    pageSize: certPage.pageSize
+  });
+  if (res.data.code === 200) {
+    certs.value = res.data.data || [];
+    certPage.total = res.data.count;
+    certStats.totalCount = res.data.totalCount || 0;
+    certStats.usedCount = res.data.usedCount || 0;
+    certStats.usedPercent = certStats.totalCount > 0
+      ? Math.round(certStats.usedCount / certStats.totalCount * 100)
+      : 0;
+  }
+};
+
+const showCertQr = (row) => {
+  const canvas = document.createElement('canvas');
+  JsBarcode(canvas, row.certCode, {
+    format: 'CODE128',
+    width: 2,
+    height: 60,
+    displayValue: true,
+    fontSize: 14,
+    textMargin: 4
+  });
+  certQrDialog.url = canvas.toDataURL('image/png');
+  certQrDialog.code = row.certCode;
+  certQrDialog.status = row.status;
+  certQrDialog.visible = true;
+};
+
+const suspendCert = async (row) => {
+  await ElMessageBox.confirm(`确定停用证书 ${row.certCode}？`, '提示');
+  const res = await axios.post('/api/exam/cert/suspend', { id: row.id });
+  if (res.data.code === 200) {
+    ElMessage.success('证书已停用');
+    loadCerts();
+  } else {
+    ElMessage.error(res.data.message || '操作失败');
+  }
+};
+
+const revokeCert = async (row) => {
+  await ElMessageBox.confirm(`确定注销证书 ${row.certCode}？`, '提示');
+  const res = await axios.post('/api/exam/cert/revoke', { id: row.id });
+  if (res.data.code === 200) {
+    ElMessage.success('证书已注销');
+    loadCerts();
+  } else {
+    ElMessage.error(res.data.message || '操作失败');
+  }
+};
+
+const enableCert = async (row) => {
+  const res = await axios.post('/api/exam/cert/enable', { id: row.id });
+  if (res.data.code === 200) {
+    ElMessage.success('证书已启用');
+    loadCerts();
+  } else {
+    ElMessage.error(res.data.message || '操作失败');
   }
 };
 
@@ -608,7 +910,6 @@ const downloadTemplate = async () => {
 const exportAllResults = async () => {
   exporting.value = true;
   try {
-    // 不传分页限制，查全部
     const res = await axios.post('/api/exam/record/list', {
       paperId: null,
       userName: '',
@@ -628,7 +929,6 @@ const exportAllResults = async () => {
       '考试时间': r.startTime || '',
     }));
     const ws = XLSX.utils.json_to_sheet(rows);
-    // 设置列宽
     ws['!cols'] = [
       { wch: 6 }, { wch: 14 }, { wch: 24 }, { wch: 8 },
       { wch: 20 }, { wch: 12 }, { wch: 10 }

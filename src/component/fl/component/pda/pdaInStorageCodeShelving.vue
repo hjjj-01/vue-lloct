@@ -80,7 +80,6 @@ import { useRouter, useRoute } from 'vue-router'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/js/request.js'
-import axios from 'axios'
 import getDate from '@/js/getDate.js'
 
 const router = useRouter()

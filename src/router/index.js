@@ -9,6 +9,8 @@ import yy_repair_set from '@/component/system/yy_repair/yy_repair_set.vue'
 import repair_main from '@/component/system/repair/repair_main.vue'
 import yy_repair_main from '@/component/system/yy_repair/yy_repair_main.vue'
 import moreMain from '@/component/system/more_repair/moreMain.vue'
+import repairMain from '@/component/system/more_repair/repairMain.vue'
+import repairCannel from '@/component/system/more_repair/repairCannel.vue'
 import hc_repair_main from '@/component/hc/hc_repair_main.vue'
 import hc_repair_set from '@/component/hc/hc_repair_set.vue'
 import BtoC_maining from '@/component/system/btoc/BtoC_maining.vue'
@@ -56,14 +58,14 @@ import exceptionMain from '@/component/system/exception/exceptionMain.vue'
 import pdaPackSku from '@/component/system/packing/pdaPackSku.vue'
 import pdaPackSkuRecord from '@/component/system/packing/pdaPackSkuRecord.vue'
 import SystemLayout from '@/component/system/SystemLayout.vue'
-import examLogin from '@/component/system/exam/examLogin.vue'
-import examHome from '@/component/system/exam/examHome.vue'
-import examRoom from '@/component/system/exam/examRoom.vue'
-import examResult from '@/component/system/exam/examResult.vue'
-import examAdmin from '@/component/system/exam/examAdmin.vue'
-import examExaminerLogin from '@/component/system/exam/examExaminerLogin.vue'
-import examExaminerHome from '@/component/system/exam/examExaminerHome.vue'
-import examExaminerRecord from '@/component/system/exam/examExaminerRecord.vue'
+// import examLogin from '@/component/system/exam/examLogin.vue'
+// import examHome from '@/component/system/exam/examHome.vue'
+// import examRoom from '@/component/system/exam/examRoom.vue'
+// import examResult from '@/component/system/exam/examResult.vue'
+// import examAdmin from '@/component/system/exam/examAdmin.vue'
+// import examExaminerLogin from '@/component/system/exam/examExaminerLogin.vue'
+// import examExaminerHome from '@/component/system/exam/examExaminerHome.vue'
+// import examExaminerRecord from '@/component/system/exam/examExaminerRecord.vue'
 import pdaFabricBoxShelving from '@/component/fl/component/pda/pdaFabricBoxShelving.vue'
 import lendMain from '@/component/system/lend/lendMain.vue'
 import lendLogin from '@/component/system/lend/lendLogin.vue'
@@ -90,6 +92,21 @@ import outLendMain from '@/component/system/outLend/outLendMain.vue'
 import feishuTest from '@/component/system/feishu/feishuTest.vue'
 import outLendLogin from '@/component/system/outLend/outLendLogin.vue'
 import outLendUserMain from '@/component/system/outLend/outLendUserMain.vue'
+import fullInspectionHandoverAdmin from '@/component/system/fullInspectionHandover/fullInspectionHandoverAdmin.vue'
+import fullInspectionHandoverStaff from '@/component/system/fullInspectionHandover/fullInspectionHandoverStaff.vue'
+import fullInspectionHandoverRegister from '@/component/system/fullInspectionHandover/fullInspectionHandoverRegister.vue'
+// import timingReport from '@/component/system/timimg/timingReport.vue'
+// import timingProjects from '@/component/system/timimg/timingProjects.vue'
+// import timingSummary from '@/component/system/timimg/timingSummary.vue'
+// import timingPeople from '@/component/system/timimg/timingPeople.vue'
+import {
+  hasPermission,
+  hasPagePermission,
+  loadCurrentUser
+} from '@/utils/permission.js'
+import permissionManage from '@/component/system/permissionManage.vue'
+import forbidden from '@/component/system/forbidden.vue'
+import { ElMessage } from 'element-plus'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -112,6 +129,11 @@ const router = createRouter({
     {
       path: '/login',
       name: '辅料pc登录页',
+      component: flLogin
+    },
+    {
+      path: '/system/login',
+      name: 'system login',
       component: flLogin
     },
     //辅料系统主页
@@ -138,8 +160,12 @@ const router = createRouter({
         },
         {
           path: 'userManage',
-          name: '用户管理',
-          component: userManage
+          alias: 'userManage1',
+          name: '辅料用户管理',
+          component: userManage,
+          meta: {
+            permissions: ['fl:user:list', 'system:user:list']
+          }
         },
         {
           path: 'positionManage',
@@ -456,41 +482,41 @@ const router = createRouter({
       component: storageMove
     },
     /////////////////////考试系统手机端/////////////////////
-    {
-      path: '/exam/login',
-      name: '考试登录',
-      component: examLogin
-    },
-    {
-      path: '/exam/home',
-      name: '考试主页',
-      component: examHome
-    },
-    {
-      path: '/exam/room',
-      name: '考场',
-      component: examRoom
-    },
-    {
-      path: '/exam/result/:recordId?',
-      name: 'exam-result',
-      component: examResult
-    },
-    {
-      path: '/exam/examiner/login',
-      name: 'examiner-login',
-      redirect: '/exam/login'
-    },
-    {
-      path: '/exam/examiner/home',
-      name: 'examiner-home',
-      component: examExaminerHome
-    },
-    {
-      path: '/exam/examiner/record/:recordId',
-      name: 'examiner-record',
-      component: examExaminerRecord
-    },
+    // {
+    //   path: '/exam/login',
+    //   name: '考试登录',
+    //   component: examLogin
+    // },
+    // {
+    //   path: '/exam/home',
+    //   name: '考试主页',
+    //   component: examHome
+    // },
+    // {
+    //   path: '/exam/room',
+    //   name: '考场',
+    //   component: examRoom
+    // },
+    // {
+    //   path: '/exam/result/:recordId?',
+    //   name: 'exam-result',
+    //   component: examResult
+    // },
+    // {
+    //   path: '/exam/examiner/login',
+    //   name: 'examiner-login',
+    //   redirect: '/exam/login'
+    // },
+    // {
+    //   path: '/exam/examiner/home',
+    //   name: 'examiner-home',
+    //   component: examExaminerHome
+    // },
+    // {
+    //   path: '/exam/examiner/record/:recordId',
+    //   name: 'examiner-record',
+    //   component: examExaminerRecord
+    // },
     ////////////////////////////////////////////////////
     /////////////////////借用登记系统手机端/////////////////////
     {
@@ -519,12 +545,34 @@ const router = createRouter({
       component: outLendUserMain
     },
     ////////////////////////////////////////////////////
+    /////////////////////全检交接系统/////////////////////
+    {
+      path: '/fullInspectionHandover/staff',
+      name: '全检员工操作',
+      component: fullInspectionHandoverStaff
+    },
+    {
+      path: '/fullInspectionHandover/register',
+      name: '全检交接登记',
+      component: fullInspectionHandoverRegister
+    },
+    {
+      path: '/repairCannel',
+      name: '不良操作',
+      component: repairCannel
+    },
+    ////////////////////////////////////////////////////
     {
       path: '/system',
       name: '整合系统',
       component: SystemLayout,
       redirect: '/system/btocMain',
       children: [
+        {
+          path: '403',
+          name: '无权访问',
+          component: forbidden
+        },
         {
           path: 'btocMain',
           name: 'C单拣货主页',
@@ -536,8 +584,8 @@ const router = createRouter({
           component: pdaPackSkuRecord
         },
         {
-          path: 'repairMain',
-          name: '不良后台',
+          path: 'PDrepairMain',
+          name: '车工返工后台',
           component: repair_main
         },
         {
@@ -551,6 +599,11 @@ const router = createRouter({
           component: moreMain
         },
         {
+          path: 'repairMain',
+          name: '不良操作后台',
+          component: repairMain
+        },
+        {
           path: 'btocMaining',
           name: 'C单拣货记录表',
           component: BtoC_maining
@@ -560,11 +613,11 @@ const router = createRouter({
           name: '面试后台',
           component: hrMain
         },
-        {
-          path: 'examAdmin',
-          name: '考试管理后台',
-          component: examAdmin
-        },
+        // {
+        //   path: 'examAdmin',
+        //   name: '考试管理后台',
+        //   component: examAdmin
+        // },
         {
           path: 'lendMain',
           name: '借用登记后台',
@@ -599,21 +652,88 @@ const router = createRouter({
           path: 'feishuTest',
           name: '飞书接口测试',
           component: feishuTest
+        },
+        {
+          path: 'fullInspectionHandoverAdmin',
+          name: '全检交接后台',
+          component: fullInspectionHandoverAdmin
+        },
+        // { path: 'timingProjects', name: '计时项目管理', component: timingProjects },
+        // { path: 'timingSummary', name: '计时汇总', component: timingSummary },
+        // { path: 'timingPeople', name: '提交人管理', component: timingPeople },
+        {
+          path: 'userManage',
+          name: '用户管理',
+          component: userManage,
+          meta: { permission: 'system:user:list' }
+        },
+        {
+          path: 'permissionManage',
+          name: '权限管理',
+          component: permissionManage,
+          meta: { permission: 'system:auth:manage' }
         }
       ]
-    }
+    },
+    // { path: '/timing/report', name: '计时汇报', component: timingReport }
   ],
 })
 
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
   if (to.path.startsWith('/system')) {
-    next();
+    // /system/login 是匿名入口，其余 system 页面必须持有与 fl 共用的 JWT。
+    if (to.path === '/system/login') {
+      next();
+      return;
+    }
+    const token = localStorage.getItem('token');
+    const nickname = localStorage.getItem('nickname');
+    if (!token || !nickname) {
+      next('/system/login');
+    } else {
+      // 权限控制：首次进入 system 时加载当前用户权限。
+      if (!localStorage.getItem('permissions')) {
+        try { await loadCurrentUser() } catch (e) { next('/system/login'); return; }
+      }
+      if (to.path !== '/system' && to.path !== '/system/403' && !hasPagePermission(to.path)) {
+        next('/system/403');
+        return;
+      }
+      next();
+    }
   } else if (to.path.startsWith('/Main')) {
     const token = localStorage.getItem('token');
     const nickname = localStorage.getItem('nickname');
     if (!token || !nickname) {
       next('/login');
     } else {
+      // 辅料页面也要使用同一份权限缓存。登录后如果权限缓存尚未加载，
+      // 先从后端刷新，避免“数据库已分配权限但浏览器仍没有权限”的情况。
+      // 已有缓存时不再每次切换菜单都请求 /api/auth/me，避免失效 JWT
+      // 触发多次 401 与重复导航。
+      if (localStorage.getItem('permissions') === null) {
+        try {
+          await loadCurrentUser();
+        } catch (e) {
+          next('/login');
+          return;
+        }
+      }
+
+      const permissionMeta = to.matched
+        .map(record => record.meta || {})
+        .find(meta => meta.permission || meta.permissions);
+      const requiredPermissions = permissionMeta?.permissions
+        || (permissionMeta?.permission ? [permissionMeta.permission] : []);
+      const canAccess = requiredPermissions.length === 0
+        || requiredPermissions.some(permission => hasPermission(permission));
+
+      if (!canAccess) {
+        ElMessage.error('当前用户没有访问该功能的权限');
+        next('/Main/welcome');
+        return;
+      }
+
       next();
     }
   }   else if (to.path.startsWith('/pda')) {
@@ -623,23 +743,25 @@ router.beforeEach((to, from, next) => {
     } else {
       next();
     }
-  } else if (to.path.startsWith('/exam')) {
-    if (to.path.startsWith('/exam/examiner')) {
-      const examinerUser = localStorage.getItem('examinerUser');
-      if (!examinerUser && to.path !== '/exam/examiner/login') {
-        next('/exam/examiner/login');
-      } else {
-        next();
-      }
-      return;
-    }
-    const examUser = localStorage.getItem('examUser');
-    if (!examUser && to.path !== '/exam/login') {
-      next('/exam/login');
-    } else {
-      next();
-    }
-  } else if (to.path === '/lend/user') {
+  }
+  //  else if (to.path.startsWith('/exam')) {
+  //   if (to.path.startsWith('/exam/examiner')) {
+  //     const examinerUser = localStorage.getItem('examinerUser');
+  //     if (!examinerUser && to.path !== '/exam/examiner/login') {
+  //       next('/exam/examiner/login');
+  //     } else {
+  //       next();
+  //     }
+  //     return;
+  //   }
+  //   const examUser = localStorage.getItem('examUser');
+  //   if (!examUser && to.path !== '/exam/login') {
+  //     next('/exam/login');
+  //   } else {
+  //     next();
+  //   }
+  // } 
+  else if (to.path === '/lend/user') {
     const lendUserName = localStorage.getItem('lendUserName');
     if (!lendUserName && to.path !== '/lend/login') {
       next('/lend/login');

@@ -23,10 +23,24 @@
         </div>
       </div>
 
-      <button v-if="isPassed" class="btn-certificate" :disabled="generating" @click="downloadCertificate">
-        {{ generating ? '生成中...' : '生成证书 JPG' }}
-      </button>
-      <img v-if="certificateUrl" class="certificate-preview" :src="certificateUrl" alt="考核通过证书" />
+      <template v-if="isPassed">
+        <button class="btn-cert" :disabled="generating" @click="generateCertificate">
+          {{ generating ? '处理中...' : (hasCert ? '重新获取证书编码' : '生成证书编码') }}
+        </button>
+
+        <div v-if="hasCert" class="cert-info">
+          <div class="cert-code">证书编码：{{ certCode }}</div>
+          <div class="cert-time">生成时间：{{ certCreateTime }}</div>
+          <img v-if="certQrUrl" class="cert-qr" :src="certQrUrl" alt="证书条形码" />
+          <div class="cert-tip">（条形码与证书编码一一对应，可用于核验）</div>
+        </div>
+
+        <button class="btn-certificate" :disabled="!hasCert || downloading" @click="downloadCertificate">
+          {{ downloading ? '生成中...' : '下载证书(JPG)' }}
+        </button>
+        <img v-if="certificateUrl" class="certificate-preview" :src="certificateUrl" alt="考核通过证书" />
+      </template>
+
       <button class="btn-back" @click="router.push('/exam/home')">返回首页</button>
     </div>
   </div>
@@ -37,15 +51,44 @@ import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import axios from 'axios'
+import JsBarcode from 'jsbarcode'
 
 const route = useRoute();
 const router = useRouter();
 const record = ref({});
 const loading = ref(true);
-const generating = ref(false);
-const certificateUrl = ref('');
 const companyName = '拉森-晋江普达仓';
 const isPassed = computed(() => Number(record.value.score || 0) >= Number(record.value.passScore ?? 60));
+
+// 证书相关状态
+const generating = ref(false);
+const downloading = ref(false);
+const hasCert = ref(false);
+const certCode = ref('');
+const certCreateTime = ref('');
+const certQrUrl = ref('');
+const certificateUrl = ref('');
+
+const generateBarcode = (text) => {
+  const canvas = document.createElement('canvas');
+  JsBarcode(canvas, text, {
+    format: 'CODE128',
+    width: 2,
+    height: 70,
+    displayValue: true,
+    fontSize: 16,
+    textMargin: 4
+  });
+  return canvas.toDataURL('image/png');
+};
+
+const getExamUser = () => {
+  try {
+    return JSON.parse(localStorage.getItem('examUser') || '{}');
+  } catch {
+    return {};
+  }
+};
 
 onMounted(() => {
   const stored = localStorage.getItem('examUser');
@@ -66,6 +109,8 @@ const loadResult = async (id) => {
     const res = await axios.post('/api/exam/record/detail', { id });
     if (res.data.code === 200) {
       record.value = res.data.data.record || {};
+      // 进入页面即查询该考生本场考试是否已有证书编码
+      await fetchExistingCert();
     } else {
       ElMessage.error('加载结果失败');
     }
@@ -73,6 +118,55 @@ const loadResult = async (id) => {
     ElMessage.error('网络错误');
   } finally {
     loading.value = false;
+  }
+};
+
+const fetchExistingCert = async () => {
+  try {
+    const user = getExamUser();
+    const res = await axios.post('/api/exam/cert/get', {
+      userId: user.id || null,
+      userName: record.value.userName,
+      paperId: record.value.paperId
+    });
+    if (res.data.code === 200 && res.data.data) {
+      certCode.value = res.data.data.certCode;
+      certCreateTime.value = res.data.data.createTime;
+      certQrUrl.value = await generateBarcode(res.data.data.certCode);
+      hasCert.value = true;
+    }
+  } catch (e) {
+    // 查询失败不影响成绩展示
+  }
+};
+
+const generateCertificate = async () => {
+  if (!isPassed.value || generating.value) return;
+  generating.value = true;
+  try {
+    const user = getExamUser();
+    const res = await axios.post('/api/exam/cert/generate', {
+      userId: user.id || null,
+      userName: record.value.userName,
+      paperId: record.value.paperId
+    });
+    if (res.data.code === 200 && res.data.data) {
+      certCode.value = res.data.data.certCode;
+      certCreateTime.value = res.data.data.createTime;
+      certQrUrl.value = await generateBarcode(res.data.data.certCode);
+      hasCert.value = true;
+      if (res.data.data.reused) {
+        ElMessage.info('您已拥有该考试的证书编码，已为您展示');
+      } else {
+        ElMessage.success('证书编码生成成功');
+      }
+    } else {
+      ElMessage.error(res.data.message || '生成失败');
+    }
+  } catch (e) {
+    ElMessage.error('网络错误');
+  } finally {
+    generating.value = false;
   }
 };
 
@@ -89,8 +183,8 @@ const formatDate = (value) => {
 };
 
 const downloadCertificate = async () => {
-  if (!isPassed.value || generating.value) return;
-  generating.value = true;
+  if (!isPassed.value || downloading.value || !hasCert.value) return;
+  downloading.value = true;
   try {
     const canvas = document.createElement('canvas');
     canvas.width = 1600;
@@ -124,6 +218,25 @@ const downloadCertificate = async () => {
     ctx.textAlign = 'right';
     ctx.fillText(formatDate(record.value.endTime || record.value.createTime), canvas.width - 180, 930);
 
+    // 条形码 + 证书编码
+    if (certQrUrl.value) {
+      const barW = 380;
+      const barH = 76;
+      const barX = canvas.width - 35 - barW - 20;
+      const barY = 720;
+      const img = new Image();
+      img.src = certQrUrl.value;
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+      });
+      ctx.drawImage(img, barX, barY, barW, barH);
+      ctx.fillStyle = '#333';
+      ctx.font = '26px "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('证书编码：' + certCode.value, canvas.width - 35 - 20, barY + barH + 34);
+    }
+
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
     if (!blob) throw new Error('证书生成失败');
     const url = URL.createObjectURL(blob);
@@ -137,7 +250,7 @@ const downloadCertificate = async () => {
   } catch (e) {
     ElMessage.error('证书生成失败');
   } finally {
-    generating.value = false;
+    downloading.value = false;
   }
 };
 </script>
@@ -220,6 +333,58 @@ const downloadCertificate = async () => {
 .failed {
   color: #ef4444;
   font-weight: 600;
+}
+
+.btn-cert {
+  width: 100%;
+  padding: 14px;
+  background: #0f766e;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-size: calc(4.2vw);
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 12px;
+}
+
+.btn-cert:disabled {
+  opacity: 0.65;
+}
+
+.cert-info {
+  background: white;
+  border: 1px dashed #c89b3c;
+  border-radius: 12px;
+  padding: calc(4vw);
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.cert-code {
+  font-size: calc(4vw);
+  font-weight: bold;
+  color: #8f6b22;
+  word-break: break-all;
+}
+
+.cert-time {
+  font-size: calc(3vw);
+  color: #666;
+  margin: 6px 0 12px;
+}
+
+.cert-qr {
+  width: 100%;
+  height: auto;
+  max-height: 140px;
+  object-fit: contain;
+}
+
+.cert-tip {
+  font-size: calc(2.8vw);
+  color: #999;
+  margin-top: 8px;
 }
 
 .btn-certificate {
